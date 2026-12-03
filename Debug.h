@@ -4,9 +4,9 @@
 #include <stdio.h>
 
 #define DEBUG_LOG(...) do { \
-    fprintf(sdterr, "[DEBUG] "); \
-    fprintf(sdterr, __VA_ARGS__); \
-    fprintf(sdterr, "\n"); \
+    fprintf(stderr, "[DEBUG] "); \
+    fprintf(stderr, __VA_ARGS__); \
+    fprintf(stderr, "\n"); \
 } while (0)
 
 #endif
