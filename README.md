@@ -1,4 +1,4 @@
-# MS01 – Teil A: TCP-Verbindungsaufbau
+# MS01: TCP-Verbindungsaufbau
 
 ## 1. Zielsetzung
 
