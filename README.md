@@ -1,114 +1,671 @@
-# MS01: TCP-Verbindungsaufbau
+# Systempraktikum – Reversi-Client
 
-## 1. Zielsetzung
+**Ludwig-Maximilians-Universität München (LMU)**  
+Wintersemester 2026/27  
+Gruppe 03 – Meilenstein 01 (MS01)
 
-Dieser Teil des Systempraktikums implementiert den TCP-Verbindungsaufbau zwischen dem Reversi-Client und dem Gameserver der LMU München.
+---
 
-Die Implementierung stellt einen gültigen Socket-File-Descriptor bereit, der anschließend für die Protokollkommunikation in `performConnection()` verwendet werden kann.
+## 1. Projektbeschreibung
 
-## 2. Implementierte Funktionalitäten
+Im Rahmen des Systempraktikums entwickeln wir einen netzwerkfähigen Client für das Brettspiel Reversi in der Programmiersprache C.
 
-- Auflösung des Hostnamens mittels `getaddrinfo()`
-- Erzeugung eines TCP-Sockets mittels `socket()`
-- Verbindungsaufbau mittels `connect()`
-- Unterstützung von IPv4 und IPv6
-- Iteration über verfügbare Netzwerkadressen
-- Fehlerbehandlung bei fehlgeschlagenen Systemaufrufen
-- Freigabe reservierter Adressinformationen mittels `freeaddrinfo()`
-- Schließen nicht erfolgreich verbundener Sockets mittels `close()`
-- Unterstützung alternativer Serverparameter für den Mock-Server
-- Verwendung des gemeinsamen Headers `sysprakClient.h`
-- Untersuchung und Dokumentation des Gameserver-Protokolls
+Der Client kommuniziert über eine TCP-Verbindung mit dem MNM-Gameserver der LMU München. Der Gameserver verwaltet den Spielverlauf und überprüft die Einhaltung der Spielregeln, während der Client für die Kommunikation mit dem Server und in späteren Meilensteinen für die Berechnung gültiger Spielzüge verantwortlich ist.
 
-## 3. Dateistruktur
+Die Entwicklung erfolgt schrittweise über mehrere Meilensteine.
 
-| Datei | Beschreibung |
+Der Schwerpunkt von MS01 liegt auf dem Aufbau der Netzwerkverbindung, der Verarbeitung der Kommandozeilenargumente sowie der Implementierung der ersten Protokollphase, des sogenannten Prologs.
+
+---
+
+## 2. Ziele des Meilensteins MS01
+
+Die wesentlichen Aufgaben dieses Meilensteins sind:
+
+- Verarbeitung der Kommandozeilenargumente.
+- Validierung der Game-ID und der gewünschten Spielernummer.
+- Aufbau einer TCP-Verbindung zum Gameserver.
+- Namensauflösung mittels `getaddrinfo()`.
+- Implementierung der Prolog-Phase.
+- Zeilenorientierte Kommunikation mit dem Gameserver.
+- Verarbeitung positiver und negativer Serverantworten.
+- Formatierte Ausgabe der empfangenen Spielinformationen.
+- Einheitliche Fehlerbehandlung.
+- Einführung einer gemeinsamen Headerdatei.
+- Automatisierung der Kompilierung mittels Makefile.
+- Durchführung von Unit-Tests, Mock-Tests und realen Servertests.
+- Dokumentation der für die weiteren Meilensteine relevanten Protokolleigenschaften.
+
+---
+
+## 3. Projektstruktur
+
+```text
+Reversi/
+└── MS01/
+    ├── tests/
+    ├── .gitignore
+    ├── Makefile
+    ├── README.md
+    ├── args.c
+    ├── connection.c
+    ├── performConnection.c
+    ├── Zeilenpuffer.c
+    ├── sysprakClient.h
+    └── test_connection.c
+```
+
+### 3.1 Beschreibung der einzelnen Dateien
+
+| Datei | Verantwortungsbereich |
 |---|---|
-| `connection.c` | Implementierung des TCP-Verbindungsaufbaus |
-| `sysprakClient.h` | Gemeinsamer Header für Konstanten, Typdefinitionen, Makros und Funktionsprototypen |
-| `test_connection.c` | Eigenständiges Testprogramm für den Verbindungsaufbau |
-| `Makefile` | Automatisierung der Kompilierung und des Linkens |
-| `README.md` | Dokumentation des Netzwerkmoduls |
+| `args.c` | Verarbeitung und Validierung der Kommandozeilenargumente |
+| `connection.c` | Aufbau der TCP-Verbindung zum Gameserver |
+| `performConnection.c` | Implementierung der Prolog-Kommunikation |
+| `Zeilenpuffer.c` | Zeilenorientiertes Empfangen von Servernachrichten |
+| `sysprakClient.h` | Gemeinsame Konstanten, Datentypen, Funktionsprototypen und Debug-Makros |
+| `test_connection.c` | Separater Test der Netzwerkverbindung |
+| `Makefile` | Automatisierte Kompilierung, Verlinkung und Testausführung |
+| `.gitignore` | Ausschluss nicht benötigter lokaler und generierter Dateien |
+| `tests/` | Unit-Tests und Mock-Server-Tests |
+| `README.md` | Technische Dokumentation des gesamten Meilensteins |
 
-Die bisherigen Headerdateien `connection.h` und `constants.h` wurden in den gemeinsamen Header `sysprakClient.h` integriert und werden nicht mehr benötigt.
+Der Einstiegspunkt des vollständigen Clients (`main()`) dient der späteren Zusammenführung der einzelnen Module.
 
-Die benötigten Systemheader werden grundsätzlich direkt in den jeweiligen C-Dateien eingebunden. Abhängigkeiten, die für Deklarationen im gemeinsamen Header erforderlich sind, bleiben dort erhalten.
+---
 
-Das Feature-Test-Makro `_POSIX_C_SOURCE` bleibt am Anfang von `connection.c` erhalten.
+## 4. Softwarearchitektur
 
-## 4. Funktionsschnittstelle
+Der Client ist modular aufgebaut. Die einzelnen Aufgabenbereiche werden in separate C-Dateien ausgelagert, um die Wartbarkeit, Testbarkeit und Erweiterbarkeit des Programms zu verbessern.
+
+Der vorgesehene Programmablauf lautet:
+
+```text
+Kommandozeilenargumente
+          |
+          v
+       main()
+          |
+          v
+       args.c
+          |
+          v
+    connection.c
+          |
+          v
+ performConnection.c
+          |
+          v
+   Zeilenpuffer.c
+          |
+          v
+    MNM-Gameserver
+```
+
+Alle Module greifen auf die gemeinsamen Deklarationen in `sysprakClient.h` zurück.
+
+Die eigentliche Spielintelligenz sowie die Aufteilung in Thinker- und Connector-Prozesse sind nicht Bestandteil der primären Implementierungsziele von MS01.
+
+---
+
+## 5. Gemeinsame Headerdatei
+
+### 5.1 Vereinheitlichung der Headerstruktur
+
+Zur Verbesserung der Übersichtlichkeit und zur Vermeidung redundanter Deklarationen wurde eine gemeinsame Headerdatei eingeführt:
+
+```c
+#include "sysprakClient.h"
+```
+
+Die bisher getrennten projektspezifischen Header wurden in dieser Datei zusammengeführt. Die nicht mehr benötigten Headerdateien wurden aus dem Projekt entfernt.
+
+Die gemeinsame Headerdatei enthält insbesondere:
+
+- Projektspezifische Konstanten.
+- Gemeinsame Datentypen und Strukturen.
+- Funktionsprototypen.
+- Debug-Makros.
+- Dokumentation des Gameserver-Protokolls.
+
+### 5.2 Include-Strategie
+
+Jede C-Datei bindet die von ihr benötigten Systemheader selbst ein.
+
+Beispielsweise verwendet `connection.c` unter anderem:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/types.h>
+#include <netdb.h>
+#include <unistd.h>
+
+#include "sysprakClient.h"
+```
+
+Das Feature-Test-Makro `_POSIX_C_SOURCE` bleibt am Anfang der Quelldatei vor den Includes definiert.
+
+Systemheader, die unmittelbar für Deklarationen oder Makros innerhalb des gemeinsamen Headers erforderlich sind, stellen eine technische Abhängigkeit des Headers dar und müssen entsprechend berücksichtigt werden.
+
+Diese Struktur ermöglicht:
+
+- Eine bessere Trennung der Module.
+- Nachvollziehbare Abhängigkeiten.
+- Vermeidung redundanter Deklarationen.
+- Einfachere Code-Reviews.
+- Bessere Erweiterbarkeit in den kommenden Meilensteinen.
+
+### 5.3 Zentrale Konstanten
+
+| Konstante | Wert |
+|---|---|
+| `GAMEKINDNAME` | `"Reversi"` |
+| `HOSTNAME` | `"sysprak.priv.lab.nm.ifi.lmu.de"` |
+| `PORTNUMBER` | `1357` |
+| `GAME_ID_LENGTH` | `13` |
+| `NO_PLAYER_REQUESTED` | `0` |
+
+Hostname und Portnummer können für Mock-Tests über Compilerdefinitionen überschrieben werden.
+
+### 5.4 Include Guard
+
+Die gemeinsame Headerdatei verwendet einen Include Guard, um mehrfache Einbindungen innerhalb einer Übersetzungseinheit zu verhindern.
+
+```c
+#ifndef SYSPRAK_CLIENT_H
+#define SYSPRAK_CLIENT_H
+
+/* Gemeinsame Deklarationen */
+
+#endif
+```
+
+---
+
+## 6. Verarbeitung der Kommandozeilenargumente
+
+Die Verarbeitung der Kommandozeilenargumente erfolgt in `args.c`.
+
+Der vorgesehene Programmaufruf lautet:
+
+```bash
+./sysprak-client -g GAME-ID -p 1
+```
+
+Alternativ:
+
+```bash
+./sysprak-client -g GAME-ID -p 2
+```
+
+### 6.1 Unterstützte Argumente
+
+| Argument | Bedeutung |
+|---|---|
+| `-g` | 13-stellige Game-ID |
+| `-p` | Gewünschte Spielernummer (1 oder 2) |
+
+### 6.2 Datenstruktur
+
+Die ausgelesenen Argumente werden in einer gemeinsamen Struktur gespeichert:
+
+```c
+typedef struct {
+    char gameId[GAME_ID_LENGTH + 1];
+    int requestedPlayerNumber;
+} CommandLineArguments;
+```
+
+Das zusätzliche Zeichen im Array `gameId` dient der Speicherung des Nullterminators `'\0'`.
+
+### 6.3 Schnittstellen
+
+```c
+int parseCommandLineArguments(
+    int argc,
+    char *argv[],
+    CommandLineArguments *arguments
+);
+
+void printUsage(const char *programName);
+```
+
+Die Argumentverarbeitung überprüft die übergebenen Werte und stellt sie den weiteren Programmmodulen zur Verfügung.
+
+---
+
+## 7. Aufbau der TCP-Verbindung
+
+Die Netzwerkverbindung wird in `connection.c` implementiert.
+
+### 7.1 Schnittstelle
 
 ```c
 int connectToGameserver(void);
 ```
 
-### Rückgabewerte
+Die Funktion liefert bei erfolgreichem Verbindungsaufbau den Socket-Dateideskriptor zurück. Im Fehlerfall wird `-1` zurückgegeben.
 
-- `>= 0`: Gültiger Socket-File-Descriptor bei erfolgreichem Verbindungsaufbau.
-- `-1`: Verbindungsaufbau fehlgeschlagen.
+### 7.2 Verbindungsablauf
 
-Der erfolgreich verbundene Socket wird an den Aufrufer zurückgegeben. Dieser ist für das anschließende Schließen des Sockets verantwortlich.
+```text
+Hostname und Portnummer
+          |
+          v
+     getaddrinfo()
+          |
+          v
+        socket()
+          |
+          v
+       connect()
+          |
+          v
+TCP-Verbindung erfolgreich
+```
 
-Die Funktionsdeklaration befindet sich in `sysprakClient.h`.
+Die Netzwerkimplementierung verwendet insbesondere folgende Funktionen:
 
-## 5. Serverkonfiguration
+| Funktion | Aufgabe |
+|---|---|
+| `getaddrinfo()` | Auflösen des Hostnamens und Ermitteln geeigneter Netzwerkadressen |
+| `socket()` | Erzeugen eines Kommunikationsendpunkts |
+| `connect()` | Aufbau einer TCP-Verbindung |
+| `freeaddrinfo()` | Freigeben der ermittelten Adressinformationen |
+| `close()` | Schließen eines Socket-Dateideskriptors |
+| `gai_strerror()` | Ausgabe von Fehlerbeschreibungen der Namensauflösung |
 
-Die Standardkonfiguration befindet sich im gemeinsamen Header `sysprakClient.h`.
+Durch `AF_UNSPEC` können grundsätzlich sowohl IPv4- als auch IPv6-Adressen berücksichtigt werden.
+
+Für die Kommunikation wird ein TCP-Datenstrom (`SOCK_STREAM`) verwendet.
+
+### 7.3 Serverinformationen
+
+| Eigenschaft | Wert |
+|---|---|
+| Hostname | `sysprak.priv.lab.nm.ifi.lmu.de` |
+| Port | `1357` |
+| Transportprotokoll | TCP |
+| Spielart | Reversi |
+| Beim Test beobachtete Serverversion | 2.3 |
+
+Der Gameserver ist über das Münchner Wissenschaftsnetz beziehungsweise einen entsprechenden VPN-Zugang erreichbar.
+
+---
+
+## 8. Zeilenorientierte Kommunikation
+
+Das Protokoll des MNM-Gameservers ist zeilenorientiert. Jede Protokollnachricht wird durch das Newline-Zeichen `'\n'` abgeschlossen.
+
+Da TCP ein kontinuierlicher Bytestrom ist, entspricht ein einzelner Empfangsvorgang nicht zwangsläufig einer vollständigen Protokollzeile.
+
+Eine Nachricht kann auf mehrere Empfangsvorgänge verteilt sein. Ebenso können mehrere Nachrichten gemeinsam empfangen werden.
+
+Die Aufgabe von `Zeilenpuffer.c` besteht darin, vollständige Protokollzeilen für die weitere Verarbeitung bereitzustellen.
+
+### 8.1 Schnittstelle zum Lesen
 
 ```c
-#define GAMEKINDNAME "Reversi"
-
-#ifndef PORTNUMBER
-#define PORTNUMBER 1357
-#endif
-
-#ifndef HOSTNAME
-#define HOSTNAME "sysprak.priv.lab.nm.ifi.lmu.de"
-#endif
+int readLine(
+    int socket_fd,
+    char *buffer,
+    size_t size
+);
 ```
 
-### Standardparameter
+### 8.2 Schnittstelle zum Senden
 
-| Parameter | Wert |
-|---|---|
-| GAMEKINDNAME | Reversi |
-| HOSTNAME | sysprak.priv.lab.nm.ifi.lmu.de |
-| PORTNUMBER | 1357 |
-| Transportprotokoll | TCP |
-| Getestete Gameserver-Version | 2.3 |
-| Akzeptierte Client-Version | 2.0 |
+```c
+int sendLine(int sockfd, const char *line);
+```
 
-Durch die bedingten Präprozessordirektiven `#ifndef` und `#endif` können `HOSTNAME` und `PORTNUMBER` beim Kompilieren überschrieben werden, ohne den Quellcode verändern zu müssen.
+Die zeilenorientierte Verarbeitung bildet die Grundlage für die Kommunikation zwischen dem Client und dem Gameserver.
 
-## 6. Mock-Server-Kompatibilität
+---
 
-Zur Unterstützung automatisierter Tests kann das Netzwerkmodul für einen lokalen Mock-Server kompiliert werden.
+## 9. Implementierung des Prologs
 
-| Parameter | LMU-Gameserver | Mock-Server |
+Die erste Protokollphase dient dem Beitritt zu einer Reversi-Partie und dem Austausch der grundlegenden Spielinformationen.
+
+### 9.1 Schnittstelle
+
+```c
+int performConnection(
+    int sockfd,
+    const char *gameId
+);
+```
+
+### 9.2 Protokollablauf
+
+`S` bezeichnet den Gameserver, `C` den Client.
+
+```text
+S: + MNM Gameserver v2.3 accepting connections
+
+C: VERSION 2.0
+
+S: + Client version accepted -
+     please send Game-ID to join
+
+C: ID <GAME-ID>
+
+S: + PLAYING Reversi
+S: + <Spielname>
+
+C: PLAYER
+
+S: + YOU <Spielernummer> <Spielername>
+S: + TOTAL <Spieleranzahl>
+S: + <Gegnernummer> <Gegnername> <Bereitschaft>
+S: + ENDPLAYERS
+```
+
+Mit `ENDPLAYERS` ist die Prolog-Phase abgeschlossen.
+
+Gemäß der Aufgabenstellung von MS01 kann der Client das Kommando `PLAYER` zunächst ohne zusätzliche Spielernummer übermitteln, sodass ihm ein freier Computerspieler zugewiesen wird.
+
+Die explizite Anforderung bestimmter Spielernummern wurde zusätzlich durch manuelle Servertests untersucht.
+
+### 9.3 Versionskompatibilität
+
+Die Hauptversionsnummer des Clients muss mit der Hauptversionsnummer des Gameservers übereinstimmen.
+
+Beispiel:
+
+| Serverversion | Clientversion | Kompatibel |
 |---|---|---|
-| HOSTNAME | sysprak.priv.lab.nm.ifi.lmu.de | 127.0.0.1 |
-| PORTNUMBER | 1357 | 13570 |
+| v2.3 | 2.0 | Ja |
+| v2.3 | 2.3 | Ja |
+| v2.3 | 3.0 | Nein |
 
-Die Überschreibung erfolgt über die Compileroption `-D`.
+Die Clientversion wird ohne das Präfix `v` übermittelt.
+
+### 9.4 Positive und negative Antworten
+
+Der Gameserver unterscheidet zwischen positiven und negativen Protokollnachrichten.
+
+| Präfix | Bedeutung |
+|---|---|
+| `+` | Positive Serverantwort |
+| `-` | Negative Serverantwort beziehungsweise Fehlermeldung |
+
+Bei einer negativen Antwort muss der Client den Fehler entsprechend behandeln. Der Server beendet anschließend die Verbindung.
+
+---
+
+## 10. Untersuchung des Gameserver-Protokolls
+
+Zusätzlich zur Implementierung des Prologs wurden praktische Untersuchungen am realen Gameserver durchgeführt.
+
+Diese Ergebnisse dienen insbesondere der Vorbereitung der späteren Meilensteine.
+
+### 10.1 Zuordnung der Spielernummern
+
+Die Kommandozeilenparameter verwenden eine einsbasierte Nummerierung, während der Gameserver eine nullbasierte Nummerierung verwendet.
+
+| Kommandozeilenparameter | Vorgesehener Protokollbefehl |
+|---|---|
+| `-p 1` | `PLAYER 0` |
+| `-p 2` | `PLAYER 1` |
+
+Beide Protokollbefehle wurden erfolgreich am realen Gameserver getestet.
+
+Erster Test:
+
+```text
++ YOU 0 AI
++ TOTAL 2
++ 1 Gabriel 0
++ ENDPLAYERS
+```
+
+Zweiter Test:
+
+```text
++ YOU 1 "White" player
++ TOTAL 2
++ 0 "Black" player 0
++ ENDPLAYERS
+```
+
+Die Akzeptanz beider Servernummern ist damit bestätigt. Die vollständige Umsetzung der Parameterzuordnung innerhalb des Clients ist im Integrationstest zu überprüfen.
+
+### 10.2 Zuordnung der Spielfarben
+
+Für die untersuchten Standardeinstellungen ergibt sich folgende Zuordnung:
+
+| Spielernummer | Spielfarbe | Protokollzeichen |
+|---|---|---|
+| 0 | Schwarz | `B` |
+| 1 | Weiß | `W` |
+
+Beim ersten Servertest erhielt Spieler 0 unmittelbar eine MOVE-Nachricht. Beim zweiten Servertest erhielt Spieler 1 zunächst eine WAIT-Nachricht.
+
+Dieses Verhalten stimmt mit dem regulären Reversi-Spielbeginn überein, bei dem der schwarze Spieler den ersten Zug ausführt. Zusätzlich wurden entsprechende Standard-Spielernamen beobachtet.
+
+Ein abschließender Nachweis durch ausgeführte Spielzüge steht noch aus.
+
+### 10.3 Koordinatensystem
+
+Für das getestete 8×8-Spielfeld gilt:
+
+- Die Spalten werden mit A bis H bezeichnet.
+- Die Spalten verlaufen von links nach rechts.
+- Die Zeilen werden mit 1 bis 8 bezeichnet.
+- Die Zeilennummern steigen von unten nach oben.
+- Der Server überträgt die Zeilen von 8 bis 1.
+- Innerhalb einer Zeile werden die Felder von links nach rechts übertragen.
+
+Die folgende Darstellung entspricht dem beobachteten Startzustand:
+
+```text
+     A B C D E F G H
+   +-----------------+
+ 8 | * * * * * * * * |
+ 7 | * * * * * * * * |
+ 6 | * * * * * * * * |
+ 5 | * * * W B * * * |
+ 4 | * * * B W * * * |
+ 3 | * * * * * * * * |
+ 2 | * * * * * * * * |
+ 1 | * * * * * * * * |
+   +-----------------+
+     A B C D E F G H
+```
+
+### 10.4 Darstellung der Spielfelder
+
+| Zeichen | Bedeutung |
+|---|---|
+| `B` | Schwarzer Spielstein |
+| `W` | Weißer Spielstein |
+| `*` | Unbesetztes Spielfeld |
+
+### 10.5 Übertragung des Spielfeldes
+
+Beim realen Servertest wurde folgende Befehlssequenz empfangen:
+
+```text
++ MOVE 3000
++ FIELD 8,8
++ 8 * * * * * * * *
++ 7 * * * * * * * *
++ 6 * * * * * * * *
++ 5 * * * W B * * *
++ 4 * * * B W * * *
++ 3 * * * * * * * *
++ 2 * * * * * * * *
++ 1 * * * * * * * *
++ ENDFIELD
+```
+
+`FIELD 8,8` bezeichnet die Anzahl der Spalten und Zeilen des Spielfeldes.
+
+`MOVE 3000` gibt eine maximale Zugzeit von 3000 Millisekunden an. Dieser Wert kann vom Gameserver beziehungsweise von der Partie abhängen und darf daher nicht als allgemeine Konstante interpretiert werden.
+
+### 10.6 Timeout-Verhalten
+
+Der Gameserver erwartet innerhalb vorgegebener Zeitgrenzen eine Antwort.
+
+Wird diese Zeitgrenze überschritten, sendet der Server beispielsweise:
+
+```text
+- TIMEOUT Be faster next time
+```
+
+Anschließend wird die Verbindung beendet.
+
+Die manuellen Tests haben gezeigt, dass eine automatisierte, antwortgesteuerte Protokollverarbeitung erforderlich ist. Sowohl zu spät gesendete Nachrichten als auch eine nicht eingehaltene Kommunikationsreihenfolge können zu Protokollfehlern führen.
+
+### 10.7 Relevante Befehle für spätere Meilensteine
+
+| Servernachricht | Erwartete Clientreaktion |
+|---|---|
+| `WAIT` | `OKWAIT` |
+| `MOVE` | Spielfeld empfangen |
+| `ENDFIELD` innerhalb einer MOVE-Sequenz | `THINKING` |
+| `OKTHINK` | Berechneten Spielzug mittels `PLAY` übermitteln |
+| `MOVEOK` | In die Spielverlaufsphase zurückkehren |
+| `GAMEOVER` | Endzustand und Spielergebnisse verarbeiten |
+| `QUIT` | Verbindung beenden |
+
+Die vollständige Implementierung dieser Spielverlaufs- und Spielzugphasen ist Gegenstand der späteren Meilensteine.
+
+---
+
+## 11. Fehlerbehandlung
+
+Eine zuverlässige Fehlerbehandlung ist für den Netzwerkclient erforderlich.
+
+Insbesondere müssen folgende Fehlerfälle berücksichtigt werden:
+
+- Ungültige Kommandozeilenargumente.
+- Ungültige Game-ID.
+- Fehler bei der Namensauflösung.
+- Fehler bei der Socket-Erstellung.
+- Fehlgeschlagener Verbindungsaufbau.
+- Fehler beim Senden oder Empfangen von Nachrichten.
+- Nicht unterstützte Serverversion.
+- Nicht unterstützte Spielart.
+- Nicht verfügbare Spielerplätze.
+- Negative Serverantworten.
+- Unerwarteter Verbindungsabbruch.
+- Überschreitung serverseitiger Zeitgrenzen.
+
+Fehlermeldungen werden entsprechend ihrer Funktion und Ursache auf der Standardfehlerausgabe `stderr` ausgegeben.
+
+Reservierte Ressourcen sollen auch im Fehlerfall ordnungsgemäß freigegeben werden.
+
+---
+
+## 12. Debugging
+
+Für die Unterstützung der Entwicklung wurde ein gemeinsames Debug-Makro eingeführt:
+
+```c
+DEBUG_LOG("Verbindung zum Gameserver aufgebaut");
+```
+
+Das Debug-Makro ist in `sysprakClient.h` definiert und ermöglicht eine einheitliche Ausgabe von Debug-Informationen.
+
+Die Ausgabe erfolgt über `stderr`, sodass Debug- und reguläre Programmausgaben getrennt verarbeitet werden können.
+
+Der vorhandene Debug-Code enthält außerdem die Ermittlung eines Zeitstempels.
+
+---
+
+## 13. Kompilierung
+
+Die Kompilierung erfolgt über das gemeinsame Makefile.
+
+### 13.1 Voraussetzungen
+
+- C-Compiler, beispielsweise GCC oder Clang.
+- Make.
+- POSIX-kompatible Entwicklungsumgebung.
+- Git.
+- Zugang zum Gameserver für reale Verbindungstests.
+
+### 13.2 Standardkompilierung
 
 ```bash
--DHOSTNAME='"127.0.0.1"' -DPORTNUMBER=13570
+make
 ```
 
-Dadurch kann dieselbe Netzwerkimplementierung sowohl für den regulären Gameserver als auch für den lokalen Mock-Server verwendet werden.
+Das Makefile kompiliert die einzelnen Module zu Objektdateien und soll diese anschließend zur ausführbaren Datei `sysprak-client` zusammenführen.
 
-## 7. Kompilierung und Ausführung
+Die Compileroptionen `-Wall` und `-Wextra` dienen der frühzeitigen Erkennung möglicher Programmierfehler.
 
-### Voraussetzungen
+### 13.3 Entwicklungsmodus
 
-- GCC oder Clang
-- POSIX-kompatible Entwicklungsumgebung
-- Netzwerkzugang zum LMU-Gameserver für reale Verbindungstests
-- Gegebenenfalls eine aktive VPN-Verbindung zum Münchner Wissenschaftsnetz (MWN)
+```bash
+make dev
+```
 
-### Standardkonfiguration
+Im Entwicklungsmodus werden Compilerwarnungen zusätzlich als Fehler behandelt (`-Werror`).
 
-Das Netzwerkmodul kann unabhängig vom vollständigen Gruppenprogramm kompiliert und getestet werden, sofern `test_connection.c` eine eigene `main()`-Funktion enthält.
+### 13.4 Generierte Dateien entfernen
+
+```bash
+make clean
+```
+
+Dieser Befehl entfernt die durch das Build-System erzeugten Dateien und Verzeichnisse.
+
+### 13.5 Aktueller Integrationsstand
+
+Die Kompilierung der Module `args.c`, `connection.c`, `performConnection.c` und `Zeilenpuffer.c` wurde erfolgreich beobachtet.
+
+Zum Zeitpunkt der letzten Überprüfung war die Hauptfunktion `main()` noch nicht im vollständigen Client integriert. Daher konnte das Gesamtprogramm noch nicht erfolgreich gelinkt werden.
+
+Dieser Integrationspunkt betrifft die Zusammenführung der einzelnen Module und ist von den separat implementierten und getesteten Funktionen zu unterscheiden.
+
+---
+
+## 14. Teststrategie
+
+Für MS01 werden verschiedene Testebenen verwendet.
+
+### 14.1 Unit-Tests
+
+```bash
+make test
+```
+
+Die Unit-Tests dienen insbesondere der Überprüfung einzelner Funktionen, beispielsweise der Kommandozeilenverarbeitung.
+
+### 14.2 Mock-Server
+
+```bash
+make mock
+```
+
+Der Mock-Modus ermöglicht lokale Tests unabhängig vom realen Gameserver.
+
+Der lokale Server kann über das entsprechende Makefile-Target erstellt werden:
+
+```bash
+make mockserver
+```
+
+### 14.3 Automatisierte Mock-Tests
+
+```bash
+make mocktest
+```
+
+Mock-Tests ermöglichen die Untersuchung reproduzierbarer Protokollabläufe und verschiedener Fehlerfälle.
+
+Die vorhandenen Makefile-Targets stellen die vorgesehene Testinfrastruktur bereit. Ein vollständig erfolgreicher Durchlauf aller Tests ist nach der Gesamtintegration zu bestätigen.
+
+### 14.4 Separater Verbindungstest
+
+Die Netzwerkverbindung kann unabhängig von der Hauptfunktion des Gesamtprogramms über `test_connection.c` untersucht werden.
+
+Sofern die Testdatei eine eigene Hauptfunktion enthält und keine weiteren Module benötigt, kann sie folgendermaßen kompiliert werden:
 
 ```bash
 gcc -std=gnu11 -Wall -Wextra -Werror -g \
@@ -122,237 +679,189 @@ Ausführung:
 ./test_connection
 ```
 
-### Mock-Server-Konfiguration
+### 14.5 Reale Servertests
 
-```bash
-gcc -std=gnu11 -Wall -Wextra -Werror -g \
-    -DHOSTNAME='"127.0.0.1"' \
-    -DPORTNUMBER=13570 \
-    connection.c test_connection.c \
-    -o test_connection_mock
-```
-
-Ausführung bei laufendem Mock-Server:
-
-```bash
-./test_connection_mock
-```
-
-Das eigenständige Testprogramm dient ausschließlich der Überprüfung des TCP-Verbindungsaufbaus und nicht der vollständigen Prolog-Kommunikation.
-
-## 8. Fehlerbehandlung
-
-Folgende Fehlerfälle werden berücksichtigt:
-
-- Hostname kann nicht aufgelöst werden.
-- Socket kann nicht erzeugt werden.
-- Gameserver ist nicht erreichbar.
-- Verbindungsaufbau wird verweigert.
-- Keine der verfügbaren Netzwerkadressen ermöglicht einen erfolgreichen Verbindungsaufbau.
-
-Die Fehlermeldungen werden mittels `perror()`, `fprintf()` und `gai_strerror()` ausgegeben.
-
-Nicht erfolgreich verbundene Sockets werden geschlossen. Die durch `getaddrinfo()` reservierten Adressinformationen werden mittels `freeaddrinfo()` freigegeben.
-
-## 9. Untersuchung des Gameserver-Protokolls
-
-Das Gameserver-Protokoll wurde zusätzlich durch manuelle Verbindungstests mittels Netcat (`nc`) untersucht.
-
-### 9.1 Verbindungsaufbau
+Die Verbindung zum realen Gameserver wurde zusätzlich manuell mittels Netcat untersucht:
 
 ```bash
 nc sysprak.priv.lab.nm.ifi.lmu.de 1357
 ```
 
-Der Gameserver meldete sich mit:
+Das Webinterface zur Verwaltung der Testpartien ist unter folgender Adresse erreichbar:
 
 ```text
-+ MNM Gameserver v2.3 accepting connections
+http://sysprak.priv.lab.nm.ifi.lmu.de
 ```
 
-Die Client-Version `2.0` wurde erfolgreich akzeptiert.
+Bei den manuellen Tests wurden insbesondere folgende Eigenschaften erfolgreich untersucht:
 
-### 9.2 Zuordnung der Spielernummern
+- Erreichbarkeit des Gameservers.
+- Aufbau einer TCP-Verbindung.
+- Akzeptanz der Clientversion 2.0.
+- Verarbeitung einer gültigen Game-ID.
+- Akzeptanz von `PLAYER 0`.
+- Akzeptanz von `PLAYER 1`.
+- Empfang der Spielerinformationen.
+- Abschluss des Prologs.
+- Empfang eines vollständigen Spielfeldes.
+- Reihenfolge der Spielfeldkoordinaten.
+- Verhalten des Gameservers bei Timeouts.
 
-Durch zwei separate Testpartien wurde festgestellt, dass der Gameserver eine nullbasierte Spielernummerierung verwendet.
+---
 
-Sowohl `PLAYER 0` als auch `PLAYER 1` wurden vom Gameserver erfolgreich akzeptiert.
+## 15. Versionsverwaltung und Zusammenarbeit
 
-Für die Kommandozeilenparameter des Clients ergibt sich folgende vorgesehene Zuordnung:
+Die gemeinsame Entwicklung erfolgt über das LRZ-GitLab-Repository der Gruppe 03.
 
-| Kommandozeilenparameter | Gameserver-Kommando | Server-Spielernummer |
-|---|---|---|
-| `-p 1` | `PLAYER 0` | 0 |
-| `-p 2` | `PLAYER 1` | 1 |
-
-Die Umrechnung kann grundsätzlich durch Subtraktion von 1 erfolgen, sofern eine gültige Spielernummer ausdrücklich angefordert wurde.
-
-Die tatsächliche Umsetzung dieser Zuordnung im vollständigen Client muss noch getestet werden.
-
-### 9.3 Zuordnung der Spielfarben
-
-Bei den untersuchten Standardeinstellungen ergaben sich folgende Hinweise auf die Farbzuordnung:
-
-| Spielernummer | Erwartete Spielfarbe | Protokollzeichen |
-|---|---|---|
-| 0 | Schwarz | B |
-| 1 | Weiß | W |
-
-Spieler 0 erhielt in der beobachteten Startposition den ersten Spielzug.
-
-Die Farbzuordnung wird zusätzlich durch die Spielernamen der zweiten Testpartie gestützt. Eine abschließende Bestätigung durch einen tatsächlich ausgeführten Spielzug steht noch aus.
-
-### 9.4 Koordinatensystem des Spielfeldes
-
-Für das getestete 8x8-Spielfeld gilt:
-
-- Spalten: A bis H, von links nach rechts.
-- Zeilen: 1 bis 8, von unten nach oben.
-- Übertragungsreihenfolge der Zeilen: 8 bis 1.
-- Übertragungsreihenfolge der Spalten: von links nach rechts.
+Der Entwicklungsbranch dieses Meilensteins lautet:
 
 ```text
-    A B C D E F G H
-  +-----------------+
-8 | * * * * * * * * |
-7 | * * * * * * * * |
-6 | * * * * * * * * |
-5 | * * * * * * * * |
-4 | * * * * * * * * |
-3 | * * * * * * * * |
-2 | * * * * * * * * |
-1 | * * * * * * * * |
-  +-----------------+
+MS-01
 ```
 
-Die Darstellung dient ausschließlich der Veranschaulichung des Koordinatensystems und entspricht keinem tatsächlichen Spielstand.
+### 15.1 Aktuellen Stand abrufen
 
-| Position | Koordinate |
-|---|---|
-| Obere linke Ecke | A8 |
-| Obere rechte Ecke | H8 |
-| Untere linke Ecke | A1 |
-| Untere rechte Ecke | H1 |
+Bei einem als `gitlab` eingerichteten Remote:
 
-### 9.5 Darstellung der Spielfelder
-
-| Zeichen | Bedeutung |
-|---|---|
-| `B` | Schwarzer Spielstein |
-| `W` | Weißer Spielstein |
-| `*` | Unbesetztes Feld |
-
-Die Größe des Spielfeldes wird durch das FIELD-Kommando übertragen.
-
-Beispiel:
-
-```text
-+ FIELD 8,8
+```bash
+git switch MS-01
+git pull --ff-only gitlab MS-01
 ```
 
-Dabei bezeichnet der erste Wert die Anzahl der Spalten und der zweite Wert die Anzahl der Zeilen.
+### 15.2 Eigene Änderungen überprüfen
 
-Die Implementierung sollte die übermittelten Dimensionen berücksichtigen und nicht grundsätzlich von einem 8x8-Spielfeld ausgehen.
-
-### 9.6 Zeitkritische Protokollkommunikation
-
-Auf folgende Serverkommandos muss der Client rechtzeitig reagieren:
-
-| Serverkommando | Erwartete Clientreaktion |
-|---|---|
-| `WAIT` | `OKWAIT` |
-| `ENDFIELD` innerhalb einer MOVE-Sequenz | `THINKING` |
-| `OKTHINK` | Übermittlung eines gültigen Spielzugs mittels `PLAY` innerhalb der erlaubten Zugzeit |
-
-Die maximal verfügbare Zugzeit wird in Millisekunden angegeben.
-
-Beim durchgeführten Servertest wurde folgende Nachricht empfangen:
-
-```text
-+ MOVE 3000
+```bash
+git status
+git diff
 ```
 
-Dies entspricht einer maximalen Zugzeit von 3000 Millisekunden.
+### 15.3 Änderungen vormerken und committen
 
-Bei Überschreitung der erlaubten Antwortzeit beendet der Gameserver die Verbindung mit einer entsprechenden TIMEOUT-Fehlermeldung.
-
-Die Ergebnisse der Protokolluntersuchung wurden zusätzlich als Kommentar in `sysprakClient.h` dokumentiert.
-
-## 10. Integration in das Gesamtprojekt
-
-Das Netzwerkmodul stellt die Grundlage für die weitere Implementierung des Connectors bereit.
-
-Vorgesehener Programmablauf:
-
-```text
-main()
-    |
-    v
-connectToGameserver()
-    |
-    +-- getaddrinfo()
-    +-- socket()
-    +-- connect()
-    +-- freeaddrinfo()
-    |
-    v
-Socket-File-Descriptor
-    |
-    v
-performConnection()
-    |
-    v
-close()
+```bash
+git add <bearbeitete-Dateien>
+git commit -m "Beschreibung der Änderungen"
 ```
 
-Die Implementierung der Hauptfunktion, der Kommandozeilenparameter und der vollständigen Protokollverarbeitung erfolgt in den weiteren Modulen des Gruppenprojekts.
+Änderungen sollen möglichst thematisch getrennt und mit nachvollziehbaren Commit-Nachrichten dokumentiert werden.
 
-Die Implementierung der Hauptfunktion `main()` ist nicht Bestandteil von Teil A.
+### 15.4 Änderungen hochladen
 
-## 11. Teststatus
+Entsprechend dem vereinbarten Gruppenworkflow:
 
-### TCP-Verbindungsaufbau
+```bash
+git push gitlab MS-01
+```
 
-- [x] Erfolgreiche Kompilierung von `connection.c` ohne Warnungen
-- [x] Erreichbarkeit des LMU-Gameservers mittels Netcat überprüft
-- [ ] Eigenständiges C-Testprogramm abschließend getestet
-- [ ] Verbindung zum lokalen Mock-Server überprüft
-- [ ] Fehlerbehandlung bei nicht laufendem Gameserver getestet
-- [ ] Integration mit `performConnection()`
-- [ ] Automatisierte Mock-Server-Tests
+Vor dem Push müssen gegebenenfalls neuere Änderungen anderer Gruppenmitglieder integriert werden.
 
-### Header-Umstellung
+### 15.5 Nicht zu versionierende Dateien
 
-- [x] Gemeinsamer Header `sysprakClient.h` eingebunden
-- [x] `connection.c` auf den gemeinsamen Header umgestellt
-- [x] `test_connection.c` auf den gemeinsamen Header umgestellt
-- [x] `_POSIX_C_SOURCE` beibehalten
-- [x] README an die neue Headerstruktur angepasst
-- [ ] Entfernung sämtlicher veralteter Headerreferenzen abschließend überprüft
+Insbesondere folgende lokal erzeugte Dateien sollen grundsätzlich nicht in das gemeinsame Repository aufgenommen werden:
 
-### Gameserver-Protokoll
+- Objektdateien (`*.o`).
+- Kompilierte Programme.
+- Debug-Symbole (`*.dSYM`).
+- Temporäre Build-Dateien.
+- Betriebssystemspezifische Dateien wie `.DS_Store`.
+- Nicht gemeinsam benötigte lokale Editor-Konfigurationen.
 
-- [x] Gameserver-Version 2.3 festgestellt
-- [x] Client-Version 2.0 erfolgreich getestet
-- [x] Game-ID erfolgreich übermittelt
-- [x] `PLAYER 0` erfolgreich getestet
-- [x] `PLAYER 1` erfolgreich getestet
-- [x] Übertragung des Spielfeldes überprüft
-- [x] Koordinatensystem des Spielfeldes überprüft
-- [x] Bedeutung der Spielfeldzeichen dokumentiert
-- [x] Protokollinformationen in `sysprakClient.h` dokumentiert
-- [ ] Farbzuordnung durch einen tatsächlichen Spielzug abschließend bestätigt
-- [ ] Kommandozeilenparameter-Zuordnung im vollständigen Client getestet
+Die entsprechenden Ausschlüsse werden über `.gitignore` verwaltet.
 
-## 12. Projektinformationen
+---
 
-- Veranstaltung: Systempraktikum
-- Universität: Ludwig-Maximilians-Universität München
-- Semester: WiSe 2026/27
-- Gruppe: 03
-- Projekt: Reversi-Client
-- Meilenstein: MS01
-- Aufgabenbereich: Teil A – TCP-Verbindungsaufbau und Protokolluntersuchung
-- Programmiersprache: C
-- Repository: LRZ-GitLab
-- Branch: `MS-01`
+## 16. Entwicklungsstand von MS01
+
+Stand: 03.12.2026
+
+### Kommandozeilenverarbeitung
+
+- [x] Modul `args.c` vorhanden.
+- [x] Gemeinsame Argumentstruktur definiert.
+- [x] Schnittstellen in den gemeinsamen Header integriert.
+- [ ] Vollständige Integration der Argumentverarbeitung in das Hauptprogramm abschließend getestet.
+
+### Netzwerkverbindung
+
+- [x] TCP-Verbindungsmodul implementiert.
+- [x] Namensauflösung und Verbindungsaufbau implementiert.
+- [x] Erreichbarkeit des realen Gameservers bestätigt.
+- [x] Kompilierung von `connection.c` erfolgreich.
+- [x] Separates Testmodul vorhanden.
+- [ ] Abschließender separater Verbindungstest nach der Headerumstellung bestätigt.
+
+### Protokollimplementierung
+
+- [x] Modul `performConnection.c` vorhanden.
+- [x] Gemeinsame Schnittstelle definiert.
+- [x] Prolog manuell am realen Gameserver untersucht.
+- [x] Beide Server-Spielernummern erfolgreich getestet.
+- [x] Spielfarben untersucht.
+- [x] FIELD-Koordinaten und Übertragungsreihenfolge bestätigt.
+- [x] Timeout-Verhalten untersucht.
+- [ ] Vollständige Prolog-Ausführung durch den integrierten C-Client bestätigt.
+- [ ] Farbzuordnung durch ausgeführte Spielzüge abschließend bestätigt.
+
+### Zeilenpuffer und Debugging
+
+- [x] Modul `Zeilenpuffer.c` vorhanden.
+- [x] Schnittstelle `readLine()` definiert.
+- [x] Gemeinsames Debug-Makro integriert.
+- [x] Fehlerausgabe über `stderr` vorgesehen.
+
+### Headerstruktur und Dokumentation
+
+- [x] Gemeinsame Headerdatei `sysprakClient.h` eingeführt.
+- [x] Netzwerkmodul auf den gemeinsamen Header umgestellt.
+- [x] Argumentmodul auf den gemeinsamen Header umgestellt.
+- [x] Zeilenpuffer auf den gemeinsamen Header umgestellt.
+- [x] Veraltete Headerdateien aus dem gemeinsamen Repository entfernt.
+- [x] Alte Headerabhängigkeiten im Projekt überprüft.
+- [x] Protokollergebnisse im gemeinsamen Header dokumentiert.
+- [x] README auf den gesamten Meilenstein MS01 ausgerichtet.
+
+### Build-System und Versionsverwaltung
+
+- [x] Gemeinsames Makefile vorhanden.
+- [x] Unit-Test-Infrastruktur vorhanden.
+- [x] Mock-Server-Infrastruktur vorhanden.
+- [x] Headerumstellung mit dem Gruppenstand zusammengeführt.
+- [x] Änderungen auf GitLab verfügbar.
+- [ ] Einstiegspunkt des vollständigen Clients integriert.
+- [ ] Erfolgreicher Build des vollständigen Clients bestätigt.
+- [ ] Vollständiger Durchlauf aller Unit- und Mock-Tests bestätigt.
+
+---
+
+## 17. Ausblick auf MS02
+
+Der nächste Meilenstein erweitert den bisherigen Client um zusätzliche Systemprogrammierungsmechanismen.
+
+Die vorgesehenen Erweiterungen umfassen:
+
+- Einlesen einer Konfigurationsdatei.
+- Einführung einer gemeinsamen Konfigurationsstruktur.
+- Parametrisierbaren Hostnamen und Port.
+- Aufteilung in Thinker- und Connector-Prozess mittels `fork()`.
+- Verwaltung der Prozesslebensdauer.
+- Einführung von Shared Memory.
+- Speicherung gemeinsamer Spielinformationen.
+- Dynamische Verwaltung der Spielerinformationen.
+- Ordnungsgemäße Freigabe von Shared-Memory-Segmenten.
+- Vermeidung von Zombie- und Waisenprozessen.
+
+Die modulare Architektur sowie die gemeinsame Headerdatei aus MS01 bilden hierfür die Grundlage.
+
+---
+
+## 18. Projektstatus
+
+MS01 bildet die technische Grundlage für die weitere Entwicklung des Reversi-Clients.
+
+Die einzelnen Module für die Netzwerkverbindung, Kommandozeilenverarbeitung, Prolog-Kommunikation und zeilenorientierte Nachrichtenverarbeitung sind vorhanden. Die gemeinsame Headerstruktur wurde eingeführt und die relevanten Eigenschaften des Gameserver-Protokolls wurden dokumentiert.
+
+Die Headerumstellung und die zugehörigen Protokolluntersuchungen sind abgeschlossen. Vor dem endgültigen Abschluss des gesamten Meilensteins müssen die Integration des Hauptprogramms und die vollständigen automatisierten Tests bestätigt werden.
+
+---
+
+**Systempraktikum – Wintersemester 2026/27**  
+**LMU München – Gruppe 03**
