@@ -7,18 +7,18 @@ OBJ = connection.o test_connection.o
 all: $(TARGET)
 
 $(TARGET): $(OBJ)
-$(CC) $(CFLAGS) -o $(TARGET) $(OBJ)
+  $(CC) $(CFLAGS) -o $(TARGET) $(OBJ)
 
-connection.o: connection.c connection.h constants.h
-$(CC) $(CFLAGS) -c connection.c -o connection.o 
+connection.o: connection.c sysprakClient.h
+  $(CC) $(CFLAGS) -c connection.c -o connection.o 
 
-test_connection.o: test_connection.c connection.h
-$(CC) $(CFLAGS) -c test_connection.c -o test_connection.o 
+test_connection.o: test_connection.c sysprakClient.h
+  $(CC) $(CFLAGS) -c test_connection.c -o test_connection.o 
 
 runL $(TARGET)
-./$(TARGET)
+  ./$(TARGET)
 
 clean:
-rm -f $(OBJ) $(TARGET)
+  rm -f $(OBJ) $(TARGET)
 
 .PHONY: all run clean
