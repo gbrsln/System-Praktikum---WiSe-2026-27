@@ -1,93 +1,358 @@
-# Reversi
+# MS01 – Teil A: TCP-Verbindungsaufbau
 
+## 1. Zielsetzung
 
+Dieser Teil des Systempraktikums implementiert den TCP-Verbindungsaufbau zwischen dem Reversi-Client und dem Gameserver der LMU München.
 
-## Getting started
+Die Implementierung stellt einen gültigen Socket-File-Descriptor bereit, der anschließend für die Protokollkommunikation in `performConnection()` verwendet werden kann.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## 2. Implementierte Funktionalitäten
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- Auflösung des Hostnamens mittels `getaddrinfo()`
+- Erzeugung eines TCP-Sockets mittels `socket()`
+- Verbindungsaufbau mittels `connect()`
+- Unterstützung von IPv4 und IPv6
+- Iteration über verfügbare Netzwerkadressen
+- Fehlerbehandlung bei fehlgeschlagenen Systemaufrufen
+- Freigabe reservierter Adressinformationen mittels `freeaddrinfo()`
+- Schließen nicht erfolgreich verbundener Sockets mittels `close()`
+- Unterstützung alternativer Serverparameter für den Mock-Server
+- Verwendung des gemeinsamen Headers `sysprakClient.h`
+- Untersuchung und Dokumentation des Gameserver-Protokolls
 
-## Add your files
+## 3. Dateistruktur
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+| Datei | Beschreibung |
+|---|---|
+| `connection.c` | Implementierung des TCP-Verbindungsaufbaus |
+| `sysprakClient.h` | Gemeinsamer Header für Konstanten, Typdefinitionen, Makros und Funktionsprototypen |
+| `test_connection.c` | Eigenständiges Testprogramm für den Verbindungsaufbau |
+| `Makefile` | Automatisierung der Kompilierung und des Linkens |
+| `README.md` | Dokumentation des Netzwerkmoduls |
 
+Die bisherigen Headerdateien `connection.h` und `constants.h` wurden in den gemeinsamen Header `sysprakClient.h` integriert und werden nicht mehr benötigt.
+
+Die benötigten Systemheader werden grundsätzlich direkt in den jeweiligen C-Dateien eingebunden. Abhängigkeiten, die für Deklarationen im gemeinsamen Header erforderlich sind, bleiben dort erhalten.
+
+Das Feature-Test-Makro `_POSIX_C_SOURCE` bleibt am Anfang von `connection.c` erhalten.
+
+## 4. Funktionsschnittstelle
+
+```c
+int connectToGameserver(void);
 ```
-cd existing_repo
-git remote add origin https://gitlab.lrz.de/sysprakws2627/gruppe03/reversi.git
-git branch -M main
-git push -uf origin main
+
+### Rückgabewerte
+
+- `>= 0`: Gültiger Socket-File-Descriptor bei erfolgreichem Verbindungsaufbau.
+- `-1`: Verbindungsaufbau fehlgeschlagen.
+
+Der erfolgreich verbundene Socket wird an den Aufrufer zurückgegeben. Dieser ist für das anschließende Schließen des Sockets verantwortlich.
+
+Die Funktionsdeklaration befindet sich in `sysprakClient.h`.
+
+## 5. Serverkonfiguration
+
+Die Standardkonfiguration befindet sich im gemeinsamen Header `sysprakClient.h`.
+
+```c
+#define GAMEKINDNAME "Reversi"
+
+#ifndef PORTNUMBER
+#define PORTNUMBER 1357
+#endif
+
+#ifndef HOSTNAME
+#define HOSTNAME "sysprak.priv.lab.nm.ifi.lmu.de"
+#endif
 ```
 
-## Integrate with your tools
+### Standardparameter
 
-* [Set up project integrations](https://gitlab.lrz.de/sysprakws2627/gruppe03/reversi/-/settings/integrations)
+| Parameter | Wert |
+|---|---|
+| GAMEKINDNAME | Reversi |
+| HOSTNAME | sysprak.priv.lab.nm.ifi.lmu.de |
+| PORTNUMBER | 1357 |
+| Transportprotokoll | TCP |
+| Getestete Gameserver-Version | 2.3 |
+| Akzeptierte Client-Version | 2.0 |
 
-## Collaborate with your team
+Durch die bedingten Präprozessordirektiven `#ifndef` und `#endif` können `HOSTNAME` und `PORTNUMBER` beim Kompilieren überschrieben werden, ohne den Quellcode verändern zu müssen.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## 6. Mock-Server-Kompatibilität
 
-## Test and Deploy
+Zur Unterstützung automatisierter Tests kann das Netzwerkmodul für einen lokalen Mock-Server kompiliert werden.
 
-Use the built-in continuous integration in GitLab.
+| Parameter | LMU-Gameserver | Mock-Server |
+|---|---|---|
+| HOSTNAME | sysprak.priv.lab.nm.ifi.lmu.de | 127.0.0.1 |
+| PORTNUMBER | 1357 | 13570 |
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+Die Überschreibung erfolgt über die Compileroption `-D`.
 
-***
+```bash
+-DHOSTNAME='"127.0.0.1"' -DPORTNUMBER=13570
+```
 
-# Editing this README
+Dadurch kann dieselbe Netzwerkimplementierung sowohl für den regulären Gameserver als auch für den lokalen Mock-Server verwendet werden.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## 7. Kompilierung und Ausführung
 
-## Suggestions for a good README
+### Voraussetzungen
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+- GCC oder Clang
+- POSIX-kompatible Entwicklungsumgebung
+- Netzwerkzugang zum LMU-Gameserver für reale Verbindungstests
+- Gegebenenfalls eine aktive VPN-Verbindung zum Münchner Wissenschaftsnetz (MWN)
 
-## Name
-Choose a self-explaining name for your project.
+### Standardkonfiguration
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+Das Netzwerkmodul kann unabhängig vom vollständigen Gruppenprogramm kompiliert und getestet werden, sofern `test_connection.c` eine eigene `main()`-Funktion enthält.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```bash
+gcc -std=gnu11 -Wall -Wextra -Werror -g \
+    connection.c test_connection.c \
+    -o test_connection
+```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Ausführung:
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+```bash
+./test_connection
+```
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+### Mock-Server-Konfiguration
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+```bash
+gcc -std=gnu11 -Wall -Wextra -Werror -g \
+    -DHOSTNAME='"127.0.0.1"' \
+    -DPORTNUMBER=13570 \
+    connection.c test_connection.c \
+    -o test_connection_mock
+```
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+Ausführung bei laufendem Mock-Server:
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+```bash
+./test_connection_mock
+```
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+Das eigenständige Testprogramm dient ausschließlich der Überprüfung des TCP-Verbindungsaufbaus und nicht der vollständigen Prolog-Kommunikation.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+## 8. Fehlerbehandlung
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+Folgende Fehlerfälle werden berücksichtigt:
 
-## License
-For open source projects, say how it is licensed.
+- Hostname kann nicht aufgelöst werden.
+- Socket kann nicht erzeugt werden.
+- Gameserver ist nicht erreichbar.
+- Verbindungsaufbau wird verweigert.
+- Keine der verfügbaren Netzwerkadressen ermöglicht einen erfolgreichen Verbindungsaufbau.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Die Fehlermeldungen werden mittels `perror()`, `fprintf()` und `gai_strerror()` ausgegeben.
+
+Nicht erfolgreich verbundene Sockets werden geschlossen. Die durch `getaddrinfo()` reservierten Adressinformationen werden mittels `freeaddrinfo()` freigegeben.
+
+## 9. Untersuchung des Gameserver-Protokolls
+
+Das Gameserver-Protokoll wurde zusätzlich durch manuelle Verbindungstests mittels Netcat (`nc`) untersucht.
+
+### 9.1 Verbindungsaufbau
+
+```bash
+nc sysprak.priv.lab.nm.ifi.lmu.de 1357
+```
+
+Der Gameserver meldete sich mit:
+
+```text
++ MNM Gameserver v2.3 accepting connections
+```
+
+Die Client-Version `2.0` wurde erfolgreich akzeptiert.
+
+### 9.2 Zuordnung der Spielernummern
+
+Durch zwei separate Testpartien wurde festgestellt, dass der Gameserver eine nullbasierte Spielernummerierung verwendet.
+
+Sowohl `PLAYER 0` als auch `PLAYER 1` wurden vom Gameserver erfolgreich akzeptiert.
+
+Für die Kommandozeilenparameter des Clients ergibt sich folgende vorgesehene Zuordnung:
+
+| Kommandozeilenparameter | Gameserver-Kommando | Server-Spielernummer |
+|---|---|---|
+| `-p 1` | `PLAYER 0` | 0 |
+| `-p 2` | `PLAYER 1` | 1 |
+
+Die Umrechnung kann grundsätzlich durch Subtraktion von 1 erfolgen, sofern eine gültige Spielernummer ausdrücklich angefordert wurde.
+
+Die tatsächliche Umsetzung dieser Zuordnung im vollständigen Client muss noch getestet werden.
+
+### 9.3 Zuordnung der Spielfarben
+
+Bei den untersuchten Standardeinstellungen ergaben sich folgende Hinweise auf die Farbzuordnung:
+
+| Spielernummer | Erwartete Spielfarbe | Protokollzeichen |
+|---|---|---|
+| 0 | Schwarz | B |
+| 1 | Weiß | W |
+
+Spieler 0 erhielt in der beobachteten Startposition den ersten Spielzug.
+
+Die Farbzuordnung wird zusätzlich durch die Spielernamen der zweiten Testpartie gestützt. Eine abschließende Bestätigung durch einen tatsächlich ausgeführten Spielzug steht noch aus.
+
+### 9.4 Koordinatensystem des Spielfeldes
+
+Für das getestete 8x8-Spielfeld gilt:
+
+- Spalten: A bis H, von links nach rechts.
+- Zeilen: 1 bis 8, von unten nach oben.
+- Übertragungsreihenfolge der Zeilen: 8 bis 1.
+- Übertragungsreihenfolge der Spalten: von links nach rechts.
+
+```text
+    A B C D E F G H
+  +-----------------+
+8 | * * * * * * * * |
+7 | * * * * * * * * |
+6 | * * * * * * * * |
+5 | * * * * * * * * |
+4 | * * * * * * * * |
+3 | * * * * * * * * |
+2 | * * * * * * * * |
+1 | * * * * * * * * |
+  +-----------------+
+```
+
+Die Darstellung dient ausschließlich der Veranschaulichung des Koordinatensystems und entspricht keinem tatsächlichen Spielstand.
+
+| Position | Koordinate |
+|---|---|
+| Obere linke Ecke | A8 |
+| Obere rechte Ecke | H8 |
+| Untere linke Ecke | A1 |
+| Untere rechte Ecke | H1 |
+
+### 9.5 Darstellung der Spielfelder
+
+| Zeichen | Bedeutung |
+|---|---|
+| `B` | Schwarzer Spielstein |
+| `W` | Weißer Spielstein |
+| `*` | Unbesetztes Feld |
+
+Die Größe des Spielfeldes wird durch das FIELD-Kommando übertragen.
+
+Beispiel:
+
+```text
++ FIELD 8,8
+```
+
+Dabei bezeichnet der erste Wert die Anzahl der Spalten und der zweite Wert die Anzahl der Zeilen.
+
+Die Implementierung sollte die übermittelten Dimensionen berücksichtigen und nicht grundsätzlich von einem 8x8-Spielfeld ausgehen.
+
+### 9.6 Zeitkritische Protokollkommunikation
+
+Auf folgende Serverkommandos muss der Client rechtzeitig reagieren:
+
+| Serverkommando | Erwartete Clientreaktion |
+|---|---|
+| `WAIT` | `OKWAIT` |
+| `ENDFIELD` innerhalb einer MOVE-Sequenz | `THINKING` |
+| `OKTHINK` | Übermittlung eines gültigen Spielzugs mittels `PLAY` innerhalb der erlaubten Zugzeit |
+
+Die maximal verfügbare Zugzeit wird in Millisekunden angegeben.
+
+Beim durchgeführten Servertest wurde folgende Nachricht empfangen:
+
+```text
++ MOVE 3000
+```
+
+Dies entspricht einer maximalen Zugzeit von 3000 Millisekunden.
+
+Bei Überschreitung der erlaubten Antwortzeit beendet der Gameserver die Verbindung mit einer entsprechenden TIMEOUT-Fehlermeldung.
+
+Die Ergebnisse der Protokolluntersuchung wurden zusätzlich als Kommentar in `sysprakClient.h` dokumentiert.
+
+## 10. Integration in das Gesamtprojekt
+
+Das Netzwerkmodul stellt die Grundlage für die weitere Implementierung des Connectors bereit.
+
+Vorgesehener Programmablauf:
+
+```text
+main()
+    |
+    v
+connectToGameserver()
+    |
+    +-- getaddrinfo()
+    +-- socket()
+    +-- connect()
+    +-- freeaddrinfo()
+    |
+    v
+Socket-File-Descriptor
+    |
+    v
+performConnection()
+    |
+    v
+close()
+```
+
+Die Implementierung der Hauptfunktion, der Kommandozeilenparameter und der vollständigen Protokollverarbeitung erfolgt in den weiteren Modulen des Gruppenprojekts.
+
+Die Implementierung der Hauptfunktion `main()` ist nicht Bestandteil von Teil A.
+
+## 11. Teststatus
+
+### TCP-Verbindungsaufbau
+
+- [x] Erfolgreiche Kompilierung von `connection.c` ohne Warnungen
+- [x] Erreichbarkeit des LMU-Gameservers mittels Netcat überprüft
+- [ ] Eigenständiges C-Testprogramm abschließend getestet
+- [ ] Verbindung zum lokalen Mock-Server überprüft
+- [ ] Fehlerbehandlung bei nicht laufendem Gameserver getestet
+- [ ] Integration mit `performConnection()`
+- [ ] Automatisierte Mock-Server-Tests
+
+### Header-Umstellung
+
+- [x] Gemeinsamer Header `sysprakClient.h` eingebunden
+- [x] `connection.c` auf den gemeinsamen Header umgestellt
+- [x] `test_connection.c` auf den gemeinsamen Header umgestellt
+- [x] `_POSIX_C_SOURCE` beibehalten
+- [x] README an die neue Headerstruktur angepasst
+- [ ] Entfernung sämtlicher veralteter Headerreferenzen abschließend überprüft
+
+### Gameserver-Protokoll
+
+- [x] Gameserver-Version 2.3 festgestellt
+- [x] Client-Version 2.0 erfolgreich getestet
+- [x] Game-ID erfolgreich übermittelt
+- [x] `PLAYER 0` erfolgreich getestet
+- [x] `PLAYER 1` erfolgreich getestet
+- [x] Übertragung des Spielfeldes überprüft
+- [x] Koordinatensystem des Spielfeldes überprüft
+- [x] Bedeutung der Spielfeldzeichen dokumentiert
+- [x] Protokollinformationen in `sysprakClient.h` dokumentiert
+- [ ] Farbzuordnung durch einen tatsächlichen Spielzug abschließend bestätigt
+- [ ] Kommandozeilenparameter-Zuordnung im vollständigen Client getestet
+
+## 12. Projektinformationen
+
+- Veranstaltung: Systempraktikum
+- Universität: Ludwig-Maximilians-Universität München
+- Semester: WiSe 2026/27
+- Gruppe: 03
+- Projekt: Reversi-Client
+- Meilenstein: MS01
+- Aufgabenbereich: Teil A – TCP-Verbindungsaufbau und Protokolluntersuchung
+- Programmiersprache: C
+- Repository: LRZ-GitLab
+- Branch: `MS-01`
