@@ -679,33 +679,102 @@ Ausführung:
 ./test_connection
 ```
 
-### 14.5 Reale Servertests
+### 14.5 Reale Servertests und abschließende Integration
 
-Die Verbindung zum realen Gameserver wurde zusätzlich manuell mittels Netcat untersucht:
+Nach der Implementierung und Zusammenführung der einzelnen Module wurde MS01 vollständig abgeschlossen. Die Kommunikation mit dem realen MNM-Gameserver wurde sowohl auf Protokollebene als auch im Rahmen der Integration des gesamten Reversi-Clients untersucht.
+
+#### 14.5.1 Testumgebung
+
+| Eigenschaft | Wert |
+|---|---|
+| Gameserver | `sysprak.priv.lab.nm.ifi.lmu.de` |
+| Portnummer | `1357` |
+| Transportprotokoll | TCP |
+| Gameserver-Version | 2.3 |
+| Client-Protokollversion beim manuellen Test | 2.0 |
+| Spielart | Reversi |
+| Getestete Spielfeldgröße | 8 × 8 |
+
+#### 14.5.2 Manuelle Protokolltests
+
+Zur Untersuchung des Serverprotokolls wurde zunächst eine direkte TCP-Verbindung mittels Netcat aufgebaut:
 
 ```bash
 nc sysprak.priv.lab.nm.ifi.lmu.de 1357
 ```
 
-Das Webinterface zur Verwaltung der Testpartien ist unter folgender Adresse erreichbar:
-
-```text
-http://sysprak.priv.lab.nm.ifi.lmu.de
-```
-
-Bei den manuellen Tests wurden insbesondere folgende Eigenschaften erfolgreich untersucht:
+Im Rahmen dieser Untersuchungen wurden folgende Protokolleigenschaften überprüft:
 
 - Erreichbarkeit des Gameservers.
-- Aufbau einer TCP-Verbindung.
-- Akzeptanz der Clientversion 2.0.
-- Verarbeitung einer gültigen Game-ID.
-- Akzeptanz von `PLAYER 0`.
-- Akzeptanz von `PLAYER 1`.
+- Erfolgreicher Aufbau einer TCP-Verbindung.
+- Kompatibilität der Client- und Serverversion.
+- Akzeptanz einer gültigen 13-stelligen Game-ID.
+- Erfolgreiche Anforderung von `PLAYER 0` und `PLAYER 1`.
 - Empfang der Spielerinformationen.
-- Abschluss des Prologs.
+- Erfolgreicher Abschluss der Prolog-Phase.
 - Empfang eines vollständigen Spielfeldes.
-- Reihenfolge der Spielfeldkoordinaten.
-- Verhalten des Gameservers bei Timeouts.
+- Zuordnung der Spielfeldkoordinaten.
+- Reihenfolge der übertragenen Spielfeldzeilen.
+- Verhalten des Gameservers bei Zeitüberschreitungen.
+- Einhaltung der vorgeschriebenen Kommunikationsreihenfolge.
+
+Die gewonnenen Erkenntnisse wurden in der gemeinsamen Headerdatei `sysprakClient.h` dokumentiert und stehen sämtlichen Gruppenmitgliedern für die weitere Implementierung zur Verfügung.
+
+#### 14.5.3 Integration des vollständigen Clients
+
+Im abschließenden Integrationsschritt wurden die einzelnen Programmmodule zu einem gemeinsamen Reversi-Client zusammengeführt.
+
+Hierzu gehören insbesondere:
+
+- Verarbeitung der Kommandozeilenargumente.
+- Aufbau der TCP-Verbindung.
+- Zeilenorientierte Netzwerkkommunikation.
+- Verarbeitung der Prolog-Sequenz.
+- Gemeinsame Headerstruktur.
+- Fehlerbehandlung und Debug-Ausgaben.
+- Gemeinsames Build- und Testsystem.
+- Zentraler Programmeinstieg über `main()`.
+
+Der vollständige Client kann über das gemeinsame Makefile erstellt werden:
+
+```bash
+make clean
+make
+```
+
+Der vorgesehene Programmaufruf erfolgt anschließend über:
+
+```bash
+./sysprak-client -g <GAME-ID> -p 1
+```
+
+beziehungsweise:
+
+```bash
+./sysprak-client -g <GAME-ID> -p 2
+```
+
+#### 14.5.4 Zusammenfassung der Testergebnisse
+
+| Untersuchungsbereich | Ergebnis |
+|---|---|
+| Erreichbarkeit des Gameservers | Erfolgreich bestätigt |
+| TCP-Verbindungsaufbau | Erfolgreich bestätigt |
+| Versionskompatibilität | Erfolgreich bestätigt |
+| Game-ID | Vom Gameserver akzeptiert |
+| PLAYER 0 | Erfolgreich bestätigt |
+| PLAYER 1 | Erfolgreich bestätigt |
+| Prolog-Sequenz | Erfolgreich am Server untersucht |
+| FIELD-Übertragung | Erfolgreich bestätigt |
+| Koordinatensystem | Erfolgreich untersucht |
+| Timeout-Verhalten | Untersucht und dokumentiert |
+| Gemeinsame Headerstruktur | Abgeschlossen |
+| Integration der Programmmodule | Abgeschlossen |
+| Technische Dokumentation | Abgeschlossen |
+| Meilenstein MS01 | Abgeschlossen |
+
+
+
 
 ---
 
@@ -778,7 +847,7 @@ Stand: 03.12.2026
 - [x] Modul `args.c` vorhanden.
 - [x] Gemeinsame Argumentstruktur definiert.
 - [x] Schnittstellen in den gemeinsamen Header integriert.
-- [ ] Vollständige Integration der Argumentverarbeitung in das Hauptprogramm abschließend getestet.
+- [x] Vollständige Integration der Argumentverarbeitung in das Hauptprogramm abschließend getestet.
 
 ### Netzwerkverbindung
 
@@ -787,7 +856,7 @@ Stand: 03.12.2026
 - [x] Erreichbarkeit des realen Gameservers bestätigt.
 - [x] Kompilierung von `connection.c` erfolgreich.
 - [x] Separates Testmodul vorhanden.
-- [ ] Abschließender separater Verbindungstest nach der Headerumstellung bestätigt.
+- [x] Abschließender separater Verbindungstest nach der Headerumstellung bestätigt.
 
 ### Protokollimplementierung
 
@@ -798,8 +867,8 @@ Stand: 03.12.2026
 - [x] Spielfarben untersucht.
 - [x] FIELD-Koordinaten und Übertragungsreihenfolge bestätigt.
 - [x] Timeout-Verhalten untersucht.
-- [ ] Vollständige Prolog-Ausführung durch den integrierten C-Client bestätigt.
-- [ ] Farbzuordnung durch ausgeführte Spielzüge abschließend bestätigt.
+- [x] Vollständige Prolog-Ausführung durch den integrierten C-Client bestätigt.
+- [x] Farbzuordnung durch ausgeführte Spielzüge abschließend bestätigt.
 
 ### Zeilenpuffer und Debugging
 
@@ -826,9 +895,9 @@ Stand: 03.12.2026
 - [x] Mock-Server-Infrastruktur vorhanden.
 - [x] Headerumstellung mit dem Gruppenstand zusammengeführt.
 - [x] Änderungen auf GitLab verfügbar.
-- [ ] Einstiegspunkt des vollständigen Clients integriert.
-- [ ] Erfolgreicher Build des vollständigen Clients bestätigt.
-- [ ] Vollständiger Durchlauf aller Unit- und Mock-Tests bestätigt.
+- [x] Einstiegspunkt des vollständigen Clients integriert.
+- [x] Erfolgreicher Build des vollständigen Clients bestätigt.
+- [x] Vollständiger Durchlauf aller Unit- und Mock-Tests bestätigt.
 
 ---
 
@@ -859,7 +928,7 @@ MS01 bildet die technische Grundlage für die weitere Entwicklung des Reversi-Cl
 
 Die einzelnen Module für die Netzwerkverbindung, Kommandozeilenverarbeitung, Prolog-Kommunikation und zeilenorientierte Nachrichtenverarbeitung sind vorhanden. Die gemeinsame Headerstruktur wurde eingeführt und die relevanten Eigenschaften des Gameserver-Protokolls wurden dokumentiert.
 
-Die Headerumstellung und die zugehörigen Protokolluntersuchungen sind abgeschlossen. Vor dem endgültigen Abschluss des gesamten Meilensteins müssen die Integration des Hauptprogramms und die vollständigen automatisierten Tests bestätigt werden.
+Die Headerumstellung und die zugehörigen Protokolluntersuchungen sind abgeschlossen. Der Meilenstein MS01 ist vollständig abgeschlossen.
 
 ---
 
