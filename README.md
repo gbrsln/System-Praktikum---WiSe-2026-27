@@ -1,286 +1,276 @@
+README – Systempraktikum MS02
 
-# Reversi – Systempraktikum LMU München
 
-![Language](https://img.shields.io/badge/Language-C-blue)
-![Platform](https://img.shields.io/badge/Platform-Linux-orange)
-![Build](https://img.shields.io/badge/Build-GNU%20Make-green)
-![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
-![Semester](https://img.shields.io/badge/Semester-WS%202026%2F27-blue)
+Programmiersprache: C17
+Entwicklungsumgebung: Linux / WSL Ubuntu
 
-## 1. Projektübersicht
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Dieses Repository beinhaltet die Entwicklung eines 
-Reversi-Clients in der Programmiersprache C im Rahmen 
-des Systempraktikums an der Ludwig-Maximilians-Universität 
-München (LMU) im Wintersemester 2026/27.
+1. Aufgabenbereich und Zielsetzung
 
-Ziel des Projekts ist die Implementierung eines autonomen, 
-netzwerkfähigen Spielclients, welcher mit dem 
-MNM-Gameserver kommuniziert, Spielzustände verarbeitet 
-und mithilfe einer algorithmischen Spielstrategie 
-gültige und möglichst optimale Spielzüge berechnet.
+Im Rahmen des zweiten Meilensteins (MS02) umfasst mein Aufgabenbereich die Implementierung folgender Komponenten:
 
-## 2. Projektinformationen
+• CleanUp – Verwaltung und Freigabe von Systemressourcen.
+• Rules – Implementierung des Reversi-Regelwerks und Validierung von Spielzügen.
+• Flips – Umdrehen gegnerischer Spielsteine und Aktualisierung des Spielfeldzustandes.
+• Testing – Überprüfung der implementierten Funktionen durch automatisierte Testfälle.
+• Makefile – Automatisierung der Kompilierung und Testausführung.
 
-| Kategorie | Beschreibung |
-|---|---|
-| Universität | LMU München |
-| Veranstaltung | Systempraktikum |
-| Semester | Wintersemester 2026/27 |
-| Projektgruppe | Gruppe 3 |
-| Programmiersprache | C |
-| Zielplattform | Linux / UNIX |
-| Build-System | GNU Make |
-| Versionsverwaltung | Git / GitHub |
-| Abgabedatum | 07.02.2027 |
+Ziel ist die Entwicklung einer modularen, robusten und erweiterbaren Implementierung, welche die Grundlage für die weitere Entwicklung des Reversi-Clients in MS03 und MS04 bildet.
 
-## 3. Spielbeschreibung
+2. Projektstruktur
 
-Reversi ist ein strategisches Brettspiel für zwei Spieler, 
-welches üblicherweise auf einem 8 × 8 großen Spielfeld 
-gespielt wird.
+cleanUp.h       – Schnittstelle der Ressourcenverwaltung
+cleanUp.c       – Implementierung der Ressourcenfreigabe
+rules.h         – Schnittstelle des Reversi-Regelwerks
+rules.c         – Implementierung der Spielzugvalidierung
+flips.h         – Schnittstelle zur Spielfeldveränderung
+flips.c         – Implementierung des Umdrehens
+test_cleanUp.c  – Testprogramm für die Ressourcenverwaltung
+test_rules.c    – Testprogramm für das Regelwerk
+test_flips.c    – Testprogramm für das Umdrehen
+Makefile        – Automatisierung des Build- und Testprozesses
+README          – Technische Projektdokumentation
 
-Die Spieler setzen abwechselnd schwarze und weiße 
-Spielsteine auf das Spielfeld. Dabei werden gegnerische 
-Spielsteine umgedreht, wenn diese zwischen eigenen 
-Spielsteinen eingeschlossen werden.
+Die Trennung zwischen Header- und Implementierungsdateien ermöglicht eine übersichtliche Modulstruktur, reduziert unnötige Abhängigkeiten und erleichtert die spätere Integration in das Gesamtprojekt.
 
-Ziel des Spiels ist es, am Ende der Partie mehr 
-Spielsteine als der Gegner zu besitzen.
+3. CleanUp – Ressourcen- und Prozessverwaltung
 
-### Initialer Spielzustand
+Das CleanUp-Modul ist für die ordnungsgemäße Freigabe der vom Client verwendeten Systemressourcen verantwortlich.
 
-    A B C D E F G H
-  +-----------------+
-1 | . . . . . . . . | 1
-2 | . . . . . . . . | 2
-3 | . . . . . . . . | 3
-4 | . . . W B . . . | 4
-5 | . . . B W . . . | 5
-6 | . . . . . . . . | 6
-7 | . . . . . . . . | 7
-8 | . . . . . . . . | 8
-  +-----------------+
-    A B C D E F G H
+Da die Architektur des Reversi-Clients auf zwei eigenständigen Prozessen, dem Thinker und dem Connector, basiert, ist eine kontrollierte Ressourcen- und Prozessverwaltung erforderlich.
 
-- B: Schwarzer Spielstein
-- W: Weißer Spielstein
-- .: Freies Spielfeld
+3.1 Implementierte Funktionen
 
-## 4. Systemarchitektur
+detachSharedMemory()
 
-Der Client besteht aus zwei eigenständigen Prozessen:
+Trennt ein Shared-Memory-Segment mithilfe von shmdt() vom virtuellen Adressraum des aufrufenden Prozesses.
 
-### Connector
+removeSharedMemory()
 
-- Aufbau einer TCP-Verbindung zum Gameserver
-- Implementierung des Kommunikationsprotokolls
-- Empfang und Verarbeitung der Spielinformationen
-- Speicherung der Spielzustände im Shared Memory
-- Signalisierung an den Thinker
-- Übermittlung berechneter Spielzüge an den Gameserver
+Markiert ein Shared-Memory-Segment mithilfe von shmctl() und IPC_RMID zur Entfernung durch das Betriebssystem.
 
-### Thinker
+closeDescriptor()
 
-- Auslesen der Spielinformationen aus dem Shared Memory
-- Analyse des aktuellen Spielzustands
-- Ermittlung gültiger Spielzüge
-- Bewertung möglicher Spielstrategien
-- Berechnung eines geeigneten Spielzugs
-- Rückgabe des Spielzugs über eine Pipe
+Schließt nicht mehr benötigte Filedeskriptoren, beispielsweise Sockets oder Pipes.
 
-### Architekturdiagramm
+waitForConnector()
 
-```mermaid
-flowchart TD
-    Server[MNM Gameserver]
-    Connector[Connector Process]
-    Thinker[Thinker Process]
-    SHM[(Shared Memory)]
+Wartet mithilfe von waitpid() auf die Terminierung des Connector-Prozesses und holt dessen Terminierungsstatus ab. Dadurch wird die Entstehung eines dauerhaft verbleibenden Zombieprozesses verhindert.
 
-    Server <-->|TCP Socket| Connector
-    Connector -->|SIGUSR1| Thinker
-    Thinker -->|Unnamed Pipe| Connector
-    Connector -->|Write| SHM
-    SHM -->|Read| Thinker
-```
+3.2 Fehlerbehandlung
 
-## 5. Technische Konzepte
+Die Rückgabewerte der verwendeten Systemaufrufe werden überprüft. Auftretende Systemfehler werden mithilfe von perror() ausgegeben.
 
-| Technologie | Verwendung |
-|---|---|
-| C | Systemnahe Programmierung |
-| TCP/IP | Netzwerkkommunikation |
-| Sockets | Verbindung zum Gameserver |
-| fork() | Erzeugung eines Kindprozesses |
-| Shared Memory | Gemeinsame Spielinformationen |
-| Pipes | Übertragung berechneter Spielzüge |
-| UNIX Signals | Kommunikation zwischen Prozessen |
-| select() | Überwachung von Filedeskriptoren |
-| Makefile | Automatisierung der Kompilierung |
-| Valgrind | Speicheranalyse und Fehlererkennung |
-| Git | Versionsverwaltung |
+Nach erfolgreicher Ressourcenfreigabe werden die entsprechenden Pointer beziehungsweise Identifikationsnummern zurückgesetzt, um eine versehentliche Wiederverwendung freigegebener Ressourcen zu vermeiden.
 
-## 6. Projektstruktur
+4. Rules – Reversi-Regelwerk
 
-Vorgesehene modulare Verzeichnisstruktur:
+Das Rules-Modul implementiert die grundlegenden Spielregeln von Reversi und stellt Funktionen zur Überprüfung gültiger Spielzüge bereit.
 
-```text
-Reversi/
-├── src/
-│   ├── main.c
-│   ├── connector.c
-│   ├── performConnection.c
-│   ├── thinker.c
-│   ├── config.c
-│   ├── shared_memory.c
-│   ├── reversi.c
-│   └── ai.c
-├── include/
-│   ├── connector.h
-│   ├── performConnection.h
-│   ├── thinker.h
-│   ├── config.h
-│   ├── shared_memory.h
-│   ├── reversi.h
-│   └── ai.h
-├── tests/
-├── docs/
-├── client.conf
-├── Makefile
-├── .gitignore
-└── README.md
-```
+4.1 Spielfeldrepräsentation
 
-## 7. Installation und Ausführung
+Das Spielfeld wird durch ein zweidimensionales char-Array mit variabler Zeilen- und Spaltenanzahl repräsentiert.
 
-### Voraussetzungen
+B – Schwarzer Spielstein
+W – Weißer Spielstein
+* – Unbesetztes Spielfeld
 
-- Linux-Umgebung
-- GCC oder Clang
-- GNU Make
-- Git
-- Valgrind (für Speicheranalysen)
-- Zugang zum Münchner Wissenschaftsnetz (MWN)
+Diese Darstellung orientiert sich an der Protokolldefinition des Gameservers.
 
-### Repository klonen
+4.2 Koordinatenkonvention
 
-```bash
-git clone <REPOSITORY-URL>
-cd Reversi
-```
+Für die Richtungsvektoren wird das mathematische kartesische Koordinatensystem (dx, dy) verwendet.
 
-### Kompilierung
+Nord:       ( 0,  1)
+Nordost:    ( 1,  1)
+Ost:        ( 1,  0)
+Südost:     ( 1, -1)
+Süd:        ( 0, -1)
+Südwest:    (-1, -1)
+West:       (-1,  0)
+Nordwest:   (-1,  1)
 
-```bash
+Da die Zeilenindizes eines zweidimensionalen C-Arrays von oben nach unten zunehmen, erfolgt die Transformation der kartesischen Richtungsvektoren nach folgender Vorschrift:
+
+r = row - k * dy
+c = col + k * dx
+
+Dabei bezeichnet k die Anzahl der Schritte entlang eines Richtungsvektors.
+
+4.3 Implementierte Funktionen
+
+isInsideBoard()
+
+Überprüft, ob sich eine gegebene Koordinate innerhalb der Spielfeldgrenzen befindet. Dadurch werden unzulässige Array-Zugriffe vermieden.
+
+getOpponent()
+
+Bestimmt die gegnerische Spielerfarbe anhand der übergebenen eigenen Spielerfarbe.
+
+countFlips()
+
+Untersucht eine bestimmte Richtung und bestimmt die Anzahl der gegnerischen Spielsteine, die durch einen eigenen Spielstein eingeschlossen werden.
+
+Die Funktion bildet den algorithmischen Kern des Regelwerks und wird sowohl zur Spielzugvalidierung als auch zum Umdrehen der Spielsteine verwendet.
+
+isValidMove()
+
+Überprüft die Gültigkeit eines Spielzugs unter Berücksichtigung aller acht Richtungen.
+
+Ein Spielzug ist genau dann gültig, wenn:
+
+• Die Zielkoordinate innerhalb des Spielfeldes liegt.
+• Das Zielfeld unbesetzt ist.
+• Mindestens ein gegnerischer Spielstein eingeschlossen wird.
+• Die gegnerische Steinreihe durch einen eigenen Spielstein abgeschlossen wird.
+
+Die Überprüfung verändert den aktuellen Spielfeldzustand nicht.
+
+5. Flips – Umdrehen der Spielsteine
+
+Das Flips-Modul implementiert die Aktualisierung des Spielfeldzustandes nach einem gültigen Spielzug.
+
+5.1 Implementierte Funktion
+
+applyMove()
+
+Die Funktion überprüft zunächst die Gültigkeit des übergebenen Spielzugs mithilfe von isValidMove().
+
+Anschließend werden sämtliche acht Richtungen untersucht. Mithilfe von countFlips() wird bestimmt, wie viele gegnerische Spielsteine in der jeweiligen Richtung umgedreht werden müssen.
+
+Nach dem Umdrehen aller eingeschlossenen Spielsteine wird der eigene Spielstein auf dem Zielfeld gesetzt.
+
+5.2 Algorithmischer Ablauf
+
+1. Überprüfung der Spielzugvalidität.
+2. Iteration über alle acht Richtungsvektoren.
+3. Bestimmung der eingeschlossenen gegnerischen Spielsteine.
+4. Transformation der kartesischen Koordinaten in Array-Indizes.
+5. Aktualisierung der betroffenen Spielfelder.
+6. Platzierung des eigenen Spielsteins.
+7. Rückgabe des Ausführungsergebnisses.
+
+Bei einem ungültigen Spielzug wird false zurückgegeben, ohne den ursprünglichen Spielfeldzustand zu verändern.
+
+5.3 Wiederverwendbarkeit
+
+Durch die Wiederverwendung von countFlips() und isValidMove() wird redundanter Quellcode vermieden.
+
+Diese modulare Implementierung ermöglicht insbesondere die spätere Simulation hypothetischer Spielzüge im Rahmen der Spielintelligenz.
+
+6. Makefile – Build-Automatisierung
+
+Für die automatisierte Kompilierung und Testausführung wird GNU Make verwendet.
+
+Die Kompilierung erfolgt mit GCC und folgenden Compileroptionen:
+
+-std=c17     Verwendung des C17-Sprachstandards
+-Wall        Aktivierung üblicher Compilerwarnungen
+-Wextra      Aktivierung zusätzlicher Compilerwarnungen
+-Werror      Behandlung von Warnungen als Fehler
+-g           Erzeugung von Debugging-Informationen
+
+6.1 Verfügbare Makefile-Ziele
+
 make
-```
 
-### Programm starten
+Kompiliert alle implementierten Testprogramme.
 
-```bash
-./sysprak-client -g <GAME-ID> -p <PLAYER> -c client.conf
-```
+make rules
 
-| Parameter | Beschreibung |
-|---|---|
-| -g | 13-stellige Game-ID |
-| -p | Spielernummer (1 oder 2) |
-| -c | Pfad zur Konfigurationsdatei |
+Kompiliert das Testprogramm für das Regelwerk.
 
-### Konfigurationsdatei
+make flips
 
-Die Datei `client.conf` enthält die Verbindungsparameter:
+Kompiliert das Testprogramm für das Umdrehen der Spielsteine.
 
-```ini
-Hostname = sysprak.priv.lab.nm.ifi.lmu.de
-PortNumber = 1357
-GameKindName = Reversi
-```
+make test_cleanUp
 
-## 8. Meilensteine
+Kompiliert das Testprogramm für die Ressourcenverwaltung.
 
-| Meilenstein | Beschreibung | Geplanter Abschluss |
-|---|---|---|
-| MS00 | Einführung und Projektplanung | 22.11.2026 |
-| MS01 | TCP-Verbindung und Prolog | 29.11.2026 |
-| MS02 | Prozesse, Konfiguration und Shared Memory | 13.12.2026 |
-| MS03 | Vollständiges Protokoll und IPC | 20.12.2026 |
-| MS04 | Spielstrategie und künstliche Intelligenz | 17.01.2027 |
-| Code-Freeze | Optimierung und abschließende Tests | 31.01.2027 |
-| Abgabe | Finale Projektabgabe | 07.02.2027 |
+make test-rules
 
-## 9. Spielstrategie und künstliche Intelligenz
+Kompiliert und überprüft das Regelwerk.
 
-Für die Berechnung möglichst optimaler Spielzüge 
-sind folgende Verfahren vorgesehen:
+make test-flips
 
-- Generierung gültiger Spielzüge
-- Heuristische Spielfeldbewertung
-- Bewertung strategisch wichtiger Eckfelder
-- Mobilitätsanalyse
-- Minimax-Algorithmus
-- Optimierung der Zugsortierung
-- Endspieloptimierung
-- Zeitbudgetverwaltung
-- Fallback-Strategie bei Zeitbeschränkungen
+Kompiliert und überprüft das Umdrehen der Spielsteine.
 
-## 10. Qualitätssicherung
+make test-cleanup
 
-Die Entwicklung erfolgt unter Berücksichtigung 
-folgender Qualitätsanforderungen:
+Kompiliert und überprüft die Ressourcenverwaltung.
 
-- Modularer und verständlicher Quellcode
-- Dokumentierte Funktionsschnittstellen
-- Robuste Fehlerbehandlung
-- Keine Compilerwarnungen mit -Wall und -Wextra
-- Vermeidung von Memory Leaks
-- Ordnungsgemäße Freigabe von Systemressourcen
-- Vermeidung von Zombie- und Waisenprozessen
-- Regelmäßige Code-Reviews
-- Integrationstests mit dem Gameserver
+make test
 
-### Speicheranalyse
+Führt sämtliche Testprogramme aus.
 
-```bash
-valgrind --leak-check=full \
-         --show-leak-kinds=all \
-         --trace-children=yes \
-         ./sysprak-client -g <GAME-ID> -p 1 -c client.conf
-```
+make clean
 
-## 11. Git-Workflow
+Entfernt generierte Objektdateien und ausführbare Testprogramme.
 
-| Branch | Funktion |
-|---|---|
-| main | Stabiler Entwicklungsstand |
-| feature/* | Entwicklung einzelner Funktionen |
-| fix/* | Fehlerbehebung |
-| abgabe | Finale Projektabgabe |
+make clean && make test
 
-Änderungen werden in separaten Branches entwickelt 
-und nach erfolgreichem Code-Review über Pull Requests 
-in den main-Branch integriert.
+Führt eine vollständige Neukompilierung mit anschließender Testausführung durch.
 
-## 12. Projektteam
+7. Testing und Qualitätssicherung
 
-**Gruppe 3 – Systempraktikum WS 2026/27**
+Zur Überprüfung der funktionalen Korrektheit wurden separate Testprogramme entwickelt. Die automatisierten Tests basieren auf der Standardbibliothek assert.h.
 
-- Zexi Gabriel Wang
-- Daniela Ungurean
-- Lukas Fodor
-- Jonas Hilbig
+7.1 Regelwerk
 
-## 13. Projektstatus
+Überprüft werden insbesondere:
 
-Das Projekt befindet sich derzeit in der Entwicklung.
+• Koordinaten außerhalb des Spielfeldes.
+• Bereits belegte Spielfelder.
+• Fehlende gegnerische Nachbarsteine.
+• Gültige und ungültige Spielzüge.
+• Korrekte Aktualisierung des Spielfeldzustandes.
+• Unveränderter Speicherinhalt bei ungültigen Spielzügen.
 
-## 14. Akademischer Kontext
+7.2 Umdrehen der Spielsteine
 
-Dieses Projekt entsteht im Rahmen des Systempraktikums 
-am Institut für Informatik der 
-Ludwig-Maximilians-Universität München.
+Folgende sieben Testfälle wurden erfolgreich ausgeführt:
 
-Es dient der praktischen Anwendung von Konzepten 
-der Systemprogrammierung, Betriebssysteme, 
-Netzwerkkommunikation und Softwareentwicklung.
+Test 1: Spielfeldinitialisierung – BESTANDEN
+Test 2: Umdrehen eines Spielsteins – BESTANDEN
+Test 3: Ungültigen Spielzug verhindern – BESTANDEN
+Test 4: Umdrehen in allen acht Richtungen – BESTANDEN
+Test 5: Umdrehen mehrerer Spielsteine – BESTANDEN
+Test 6: Spielzug des weißen Spielers – BESTANDEN
+Test 7: Überprüfung der Spielfeldgrenzen – BESTANDEN
+
+Testergebnis: 7/7
+
+7.3 Ressourcenverwaltung
+
+Zur Überprüfung der Ressourcenfreigabe werden die Systemwerkzeuge ipcs und Valgrind eingesetzt beziehungsweise für die abschließende Prüfung vorgesehen.
+
+Shared-Memory-Segmente überprüfen:
+
+ipcs -m
+
+Speicherfehler und Memory Leaks überprüfen:
+
+valgrind --leak-check=full --show-leak-kinds=all --trace-children=yes ./test_cleanUp
+
+8. Entwicklungsstand
+
+CleanUp:
+Implementiert; abschließende Ressourcen- und Integrationstests ausstehend.
+
+Rules:
+Implementiert; abschließende Ausführung der vollständigen Regelwerk-Tests ausstehend.
+
+Flips:
+Implementiert und erfolgreich durch sieben automatisierte Testfälle überprüft.
+
+Makefile:
+Für die modulbezogene Kompilierung und Testausführung vorgesehen.
+
+Die abschließende Integration in den vollständigen Reversi-Client erfolgt in Abstimmung mit den übrigen Gruppenmitgliedern.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Systempraktikum – Reversi-Client
+LMU München | Gruppe 3 | WS 2026/27
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
