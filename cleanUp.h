@@ -2,13 +2,30 @@
 #define CLEANUP_H
 
 #include <sys/types.h>
+#include <stddef.h>
 
-int detachSharedMemory(void **address); // Shared Memory vom lokalen Adressraum trennen
+// Shared Memory vom lokalen Adressraum trennen
+int detachSharedMemory(void **address);
 
-int removeSharedMemory(int *shmid); // SHM-Segment zur Entfernung markieren
+// SHM-Segment zur Entfernung markieren
+int removeSharedMemory(int *shmid);
 
-int closeDescriptor(int *fd); // Socket oder Pipe schließen
+// Socket oder Pipe schließen
+int closeDescriptor(int *fd);
 
-int waitForConnector(pid_t pid, int *status); // Terminierungsstatus des Connectors abholen
+// Kompatibilität mit bisherigen Aufrufen
+int closeFileDescriptor(int *fd);
+
+// Terminierungsstatus des Connectors abholen
+int waitForConnector(pid_t pid, int *status); 
+
+// Signalbehandlung
+int installCleanupSignals(void);
+
+// Überprüfung der Programmbeendigung
+int cleanupRequested(void); 
+
+// Verbleibende Shared-Memory-Segmente entfernen
+int removeRemainingSegments(int *ids[], size_t count);
 
 #endif
