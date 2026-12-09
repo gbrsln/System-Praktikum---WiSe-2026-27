@@ -39,6 +39,7 @@ void printUsage(const char *programName) {
 int parseCommandLineArguments(int argc, char *argv[], CommandLineArguments *arguments) {
     arguments->gameId[0] = '\0';
     arguments->requestedPlayerNumber = NO_PLAYER_REQUESTED;
+    strcpy(arguments->configFile, "client.conf"); // MS02 Config -Lukas: client.conf wird verwendet, wenn kein -c angegeben wird
 
     bool gameIdGiven = false;
     int option;
@@ -46,7 +47,7 @@ int parseCommandLineArguments(int argc, char *argv[], CommandLineArguments *argu
     opterr = 0;
     optind = 1;
     /* Der führende ':' lässt getopt einen fehlenden Wert als ':' statt als '?' melden. */
-    while ((option = getopt(argc, argv, ":g:p:")) != -1) {
+    while ((option = getopt(argc, argv, ":g:p:c:")) != -1) { //MS02 Config -Lukas: Damit c erkannt wird
         switch (option) {
         case 'g':
             if (!isValidGameId(optarg)) {
@@ -63,6 +64,11 @@ int parseCommandLineArguments(int argc, char *argv[], CommandLineArguments *argu
                 return -1;
             }
             break;
+        //MS02 Config -Lukas: neuer Case 'c'
+        case 'c':
+            strncpy(arguments->configFile, optarg,
+                    sizeof(arguments->configFile) -1);
+            arguments->configFile[sizeof(arguments->configFile) -1] = '\0';
         case ':':
             fprintf(stderr, "Fehler: Die Option -%c braucht einen Wert.\n", optopt);
             return -1;
