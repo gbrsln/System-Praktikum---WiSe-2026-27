@@ -41,7 +41,7 @@ int main (void) {
     assert(!applyMove(8, 8, board, 0, 0, BLACK));
     assert(memcmp(copy, board, sizeof board) == 0);
 
-    printf("Test 3: Ungültiger Zug verhidert.\n");
+    printf("Test 3: Ungültiger Zug verhindert.\n");
 
     // Test 4: Alle 8 Richtungen testen
     memset(board, EMPTY, sizeof board);
