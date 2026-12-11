@@ -1,5 +1,4 @@
-#include "rules.h"
-#include "flips.h"
+#include "sysprakClient.h"
 
 #include <stdio.h>
 #include <assert.h>
