@@ -1,4 +1,4 @@
-#include "flips.h"
+#include "sysprakClient.h"
 
 bool applyMove(int rows, int cols, char board[rows][cols], int row, int col, char player) {
     // 1. Gültigkeit des Spielers überprüfen
